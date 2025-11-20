@@ -1,0 +1,10 @@
+# Example keywords file for manual rank checker
+# Lines starting with # are ignored (comments)
+
+kashitaxi in varanasi
+tempo traveller in varanasi
+cab booking varanasi
+taxi booking
+taxi booking online 
+tempo traveller on rent varanasi
+

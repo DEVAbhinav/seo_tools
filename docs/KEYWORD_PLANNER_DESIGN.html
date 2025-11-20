@@ -1,0 +1,485 @@
+<h1 id="keyword-planner--seo-difficulty-platform">Keyword Planner &amp;
+SEO Difficulty Platform</h1>
+<p><strong>Version:</strong> 1.0<br />
+<strong>Date:</strong> 2025-10-24<br />
+<strong>Owner:</strong> Vista Labs (SEO Tools)<br />
+<strong>Scope:</strong> Internal prototype requiring Google Ads API
+Basic Access</p>
+<h2 id="table-of-contents">Table of Contents</h2>
+<ol type="1">
+<li>Executive Summary</li>
+<li>Goals &amp; Non-Goals</li>
+<li>High-Level Architecture</li>
+<li>Component Breakdown</li>
+<li>Data Models</li>
+<li>Request / Processing Flow</li>
+<li>External Integrations</li>
+<li>Configuration &amp; Environment</li>
+<li>Error Handling &amp; Resilience</li>
+<li>Security &amp; Compliance</li>
+<li>Performance &amp; Scalability</li>
+<li>Observability &amp; Logging</li>
+<li>Testing Strategy</li>
+<li>Deployment &amp; Operations</li>
+<li>Risks &amp; Mitigations</li>
+<li>Future Roadmap</li>
+<li>Approval Justification (Google Ads Basic Access)</li>
+<li>Appendix (Scripts &amp; Utilities)</li>
+</ol>
+<hr />
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p>The Keyword Planner platform enables internal users to generate
+keyword ideas (Google Ads Keyword Plan endpoint) and enrich them with a
+custom SERP Difficulty Score. It streamlines research, prioritization,
+and internal planning without campaign creation features.</p>
+<hr />
+<h2 id="2-goals--non-goals">2. Goals &amp; Non-Goals</h2>
+<p><strong>Goals</strong></p>
+<ul>
+<li>Rapid keyword ideation (volume, competition, bid metrics).</li>
+<li>Augment with a proprietary difficulty heuristic sourced from SERP
+analysis.</li>
+<li>Provide clean modular architecture (API routes, services, storage
+abstraction).</li>
+<li>Prepare for persistence &amp; historical trend tracking (DBaaS
+integration).</li>
+</ul>
+<p><strong>Non-Goals (Current Phase)</strong></p>
+<ul>
+<li>Public user access or multi-tenant billing UI.</li>
+<li>Automated campaign / bid management.</li>
+<li>Large-scale reporting ingestion.</li>
+<li>External resale or redistribution of Google Ads data.</li>
+</ul>
+<hr />
+<h2 id="3-high-level-architecture">3. High-Level Architecture</h2>
+<pre><code>Browser
+  └── Next.js UI (Form + Table)
+        └── /api/keyword-research (Route)
+              ├── googleAds service (generate ideas)
+              ├── difficulty service (SERP scrape + heuristic)
+              ├── (future) DBaaS persistence
+              └── response JSON</code></pre>
+<p>Layers:</p>
+<ul>
+<li><strong>Presentation:</strong> Next.js components</li>
+<li><strong>API Orchestration:</strong> Next.js route handlers
+(server)</li>
+<li><strong>Services:</strong> googleAds, keywordDifficulty,
+dbaas-client</li>
+<li><strong>Storage (Optional):</strong> MongoDB DBaaS via REST
+wrapper</li>
+<li><strong>Diagnostics:</strong> OAuth &amp; account validation
+scripts</li>
+</ul>
+<hr />
+<h2 id="4-component-breakdown">4. Component Breakdown</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Path</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UI Root</td>
+<td><code>app/page.tsx</code></td>
+<td>Display form, results table</td>
+</tr>
+<tr>
+<td>Form</td>
+<td><code>components/KeywordSearchForm.tsx</code></td>
+<td>Input collection &amp; validation (client)</td>
+</tr>
+<tr>
+<td>Results Table</td>
+<td><code>components/KeywordResultsTable.tsx</code></td>
+<td>Sorting, difficulty labeling</td>
+</tr>
+<tr>
+<td>Google Ads Service</td>
+<td><code>lib/googleAds.ts</code></td>
+<td>OAuth token, version fallback, idea generation</td>
+</tr>
+<tr>
+<td>Difficulty Service</td>
+<td><code>lib/keywordDifficulty.ts</code></td>
+<td>SERP scraping &amp; scoring (Puppeteer)</td>
+</tr>
+<tr>
+<td>DBaaS Client</td>
+<td><code>lib/dbaas-client.ts</code></td>
+<td>REST wrapper for Mongo-like operations</td>
+</tr>
+<tr>
+<td>API Route</td>
+<td><code>app/api/keyword-research/route.ts</code></td>
+<td>Input validation, service orchestration</td>
+</tr>
+<tr>
+<td>OAuth Auth Script</td>
+<td><code>scripts/google-ads-auth.js</code></td>
+<td>Interactive refresh token generation</td>
+</tr>
+<tr>
+<td>Diagnostics</td>
+<td><code>scripts/google-ads-diagnose.js</code></td>
+<td>Token &amp; accessible customers checks</td>
+</tr>
+<tr>
+<td>Identification</td>
+<td><code>scripts/google-ads-identify.js</code></td>
+<td>Classify account types (manager vs normal)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="5-data-models">5. Data Models</h2>
+<h3 id="keywordidearesult">KeywordIdeaResult</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode ts"><code class="sourceCode typescript"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">interface</span> KeywordIdeaResult {</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  keyword<span class="op">:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  googleMetrics<span class="op">:</span> {</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    avgMonthlySearches<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    competition<span class="op">:</span> <span class="st">&#39;LOW&#39;</span> <span class="op">|</span> <span class="st">&#39;MEDIUM&#39;</span> <span class="op">|</span> <span class="st">&#39;HIGH&#39;</span> <span class="op">|</span> <span class="st">&#39;UNKNOWN&#39;</span><span class="op">;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    competitionIndex<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    lowTopOfPageBidMicros<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    highTopOfPageBidMicros<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  }<span class="op">;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  difficulty<span class="op">:</span> {</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    score<span class="op">:</span> <span class="dt">number</span> <span class="op">|</span> <span class="dt">null</span><span class="op">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    serpFeatures<span class="op">:</span> <span class="dt">string</span>[]<span class="op">;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    breakdown<span class="op">?:</span> <span class="bu">Record</span><span class="op">&lt;</span><span class="dt">string</span><span class="op">,</span> <span class="dt">number</span><span class="op">&gt;;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    notes<span class="op">?:</span> <span class="dt">string</span><span class="op">;</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  }<span class="op">;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<h3 id="api-response">API Response</h3>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;seedKeyword&quot;</span><span class="fu">:</span> <span class="st">&quot;taxi booking delhi&quot;</span><span class="fu">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;generatedAt&quot;</span><span class="fu">:</span> <span class="st">&quot;2025-10-24T08:00:00.000Z&quot;</span><span class="fu">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;results&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="er">KeywordIdeaResult...</span> <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;meta&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;languageConstant&quot;</span><span class="fu">:</span> <span class="st">&quot;languageConstants/1000&quot;</span><span class="fu">,</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;geoTargetConstants&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;geoTargetConstants/1023191&quot;</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;maxResults&quot;</span><span class="fu">:</span> <span class="dv">10</span><span class="fu">,</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;includeSerpAnalysis&quot;</span><span class="fu">:</span> <span class="kw">true</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<h3 id="potential-persistence-document-future">Potential Persistence
+Document (Future)</h3>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;seedKeyword&quot;</span><span class="fu">:</span> <span class="st">&quot;...&quot;</span><span class="fu">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;keyword&quot;</span><span class="fu">:</span> <span class="st">&quot;...&quot;</span><span class="fu">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;googleMetrics&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;difficulty&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="er">...</span> <span class="fu">},</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;generatedAt&quot;</span><span class="fu">:</span> <span class="st">&quot;ISODate&quot;</span><span class="fu">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;geo&quot;</span><span class="fu">:</span> <span class="st">&quot;geoTargetConstants/1023191&quot;</span><span class="fu">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;language&quot;</span><span class="fu">:</span> <span class="st">&quot;languageConstants/1000&quot;</span><span class="fu">,</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;tenantId&quot;</span><span class="fu">:</span> <span class="st">&quot;bbrkakfdjr8q&quot;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<hr />
+<h2 id="6-request--processing-flow">6. Request / Processing Flow</h2>
+<ol type="1">
+<li>User submits form.</li>
+<li><code>/api/keyword-research</code> receives POST JSON.</li>
+<li>Zod validation (formats and defaults).</li>
+<li>Google Ads: <code>generateKeywordIdeas</code> (version fallback:
+v19→v18→v17→v16).</li>
+<li>Difficulty enrichment (bounded by
+<code>KEYWORD_DIFFICULTY_MAX_RESULTS</code>).</li>
+<li>Response assembled; UI updates table.</li>
+<li>(Future) Save to DBaaS for historical tracking.</li>
+</ol>
+<hr />
+<h2 id="7-external-integrations">7. External Integrations</h2>
+<table>
+<thead>
+<tr>
+<th>Integration</th>
+<th>Purpose</th>
+<th>Method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Google Ads API</td>
+<td>Keyword ideas</td>
+<td>REST + OAuth2 refresh token</td>
+</tr>
+<tr>
+<td>SERP (Public Web)</td>
+<td>Difficulty scoring</td>
+<td>Puppeteer headless page fetch</td>
+</tr>
+<tr>
+<td>DBaaS (Vista Labs)</td>
+<td>Structured persistence</td>
+<td>REST wrapper (multi-tenant)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="8-configuration--environment">8. Configuration &amp;
+Environment</h2>
+<p>Critical Variables:</p>
+<pre><code>GOOGLE_ADS_CLIENT_ID
+GOOGLE_ADS_CLIENT_SECRET
+GOOGLE_ADS_REFRESH_TOKEN
+GOOGLE_ADS_DEVELOPER_TOKEN
+GOOGLE_ADS_CUSTOMER_ID        # child account (digits only)
+GOOGLE_ADS_LOGIN_CUSTOMER_ID  # manager account (optional)
+KEYWORD_DIFFICULTY_MAX_RESULTS
+SERP_FETCH_TIMEOUT_MS
+DBAAS_API_URL / DBAAS_API_KEY / DBAAS_SUBDOMAIN / USE_SUBDOMAIN_ROUTING</code></pre>
+<p>All secrets remain server-side; no exposure in client bundle.</p>
+<hr />
+<h2 id="9-error-handling--resilience">9. Error Handling &amp;
+Resilience</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Missing env var</td>
+<td>Immediate throw with remediation hint</td>
+</tr>
+<tr>
+<td>403 Permission</td>
+<td>Checklist in error message (token approval, account access)</td>
+</tr>
+<tr>
+<td>404 Version</td>
+<td>Automatic fallback to older Ads API version</td>
+</tr>
+<tr>
+<td>Non-JSON Ads response</td>
+<td>Truncated HTML snippet surfaced</td>
+</tr>
+<tr>
+<td>SERP timeout</td>
+<td>Difficulty notes; result preserved without score</td>
+</tr>
+<tr>
+<td>Validation error</td>
+<td>400 JSON with <code>message</code></td>
+</tr>
+</tbody>
+</table>
+<p>Retry Strategy (Future): simple exponential backoff for transient 5xx
+or quota.</p>
+<hr />
+<h2 id="10-security--compliance">10. Security &amp; Compliance</h2>
+<ul>
+<li>OAuth refresh token stored server-side only.</li>
+<li>HTTPS assumed in all endpoints.</li>
+<li>Least-privilege principle: Only adwords scope used.</li>
+<li>No personal data or PII collected.</li>
+<li>Will not redistribute raw Google Ads data publicly.</li>
+<li>DBaaS keyed by tenant; supports isolation if multi-tenant growth
+occurs.</li>
+</ul>
+<hr />
+<h2 id="11-performance--scalability">11. Performance &amp;
+Scalability</h2>
+<p>Current Bottlenecks:</p>
+<ul>
+<li>Puppeteer startup &amp; sequential SERP checks.</li>
+<li>Lack of keyword idea caching.</li>
+</ul>
+<p>Optimizations (Planned):</p>
+<ul>
+<li>Persistent browser instance reuse.</li>
+<li>LRU or Redis cache for identical seed queries.</li>
+<li>Async enrichment (return base ideas first, stream difficulty
+later).</li>
+<li>Indexing stored research documents for fast lookup.</li>
+</ul>
+<p>Target request time (10 keywords + difficulty): 2–5 seconds.</p>
+<hr />
+<h2 id="12-observability--logging">12. Observability &amp; Logging</h2>
+<p>Current: Console logging of errors.<br />
+Planned: Structured logs (JSON), correlation ID, health endpoint.<br />
+Long-term: OpenTelemetry for tracing (API route span + external
+calls).</p>
+<hr />
+<h2 id="13-testing-strategy">13. Testing Strategy</h2>
+<table>
+<thead>
+<tr>
+<th>Test Type</th>
+<th>Focus</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td>googleAds version fallback &amp; error parsing</td>
+</tr>
+<tr>
+<td>Unit</td>
+<td>keywordDifficulty scoring with mock HTML</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>/api/keyword-research end-to-end (mock Ads + SERP)</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Ensure secrets not in client bundle (grep build artifacts)</td>
+</tr>
+<tr>
+<td>Regression</td>
+<td>Caching &amp; concurrency edge cases</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="14-deployment--operations">14. Deployment &amp; Operations</h2>
+<ul>
+<li>Next.js (Node runtime).</li>
+<li>Environment variables injected at deploy time.</li>
+<li>Puppeteer may require custom buildpack / binary path (via
+<code>PUPPETEER_EXECUTABLE_PATH</code>) depending on host.</li>
+<li>Rolling restart safe; stateless except ephemeral caches
+(future).</li>
+</ul>
+<hr />
+<h2 id="15-risks--mitigations">15. Risks &amp; Mitigations</h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Impact</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Developer token stuck in Test</td>
+<td>Feature unusable</td>
+<td>Submit Basic Access justification (see Section 17)</td>
+</tr>
+<tr>
+<td>High latency SERP</td>
+<td>User frustration</td>
+<td>Limit analysis count; async pipeline</td>
+</tr>
+<tr>
+<td>Rate limits (Ads)</td>
+<td>Errors</td>
+<td>Implement backoff + caching</td>
+</tr>
+<tr>
+<td>Token leakage</td>
+<td>Security breach</td>
+<td>Server-only env, rotate if suspected</td>
+</tr>
+<tr>
+<td>Feature drift without tests</td>
+<td>Regressions</td>
+<td>Add test harness early</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="16-future-roadmap">16. Future Roadmap</h2>
+<p><strong>Short-Term</strong>: Health endpoint, caching, structured
+logging.<br />
+<strong>Mid-Term</strong>: DB persistence, historical charts, keyword
+tagging, sharing links.<br />
+<strong>Long-Term</strong>: Campaign creation, multi-tenant user
+management, streaming updates.</p>
+<hr />
+<h2 id="17-google-ads-basic-access-justification">17. Google Ads Basic
+Access Justification</h2>
+<p>We require Basic Access to move beyond Test so keyword planning
+endpoints (generate ideas) respond consistently. Internal-only usage,
+modest volume (≤400 calls/day), no resale, secure handling of OAuth and
+developer token, and clear business need (content planning + difficulty
+scoring). Data is retained privately; no public redistribution.</p>
+<p><strong>Key Points</strong>:</p>
+<ul>
+<li>Internal research workflow only.</li>
+<li>Secure OAuth &amp; environment isolation.</li>
+<li>Limited scope endpoints (planning, metrics).</li>
+<li>Transparent usage estimates &amp; compliance.</li>
+</ul>
+<hr />
+<h2 id="18-appendix-scripts--utilities">18. Appendix (Scripts &amp;
+Utilities)</h2>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>google-ads-auth.js</code></td>
+<td>Generate refresh token via local redirect (port 5173)</td>
+</tr>
+<tr>
+<td><code>google-ads-diagnose.js</code></td>
+<td>Access token + accessible customers + permission checklist</td>
+</tr>
+<tr>
+<td><code>google-ads-identify.js</code></td>
+<td>Attempts classification manager vs normal accounts</td>
+</tr>
+<tr>
+<td>(Planned) <code>google-ads-health</code></td>
+<td>API route to surface live status JSON</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Version Fallback Logic</strong>: Attempts Ads API versions in
+order: v19 → v18 → v17 → v16; surfaces aggregated error if all fail.</p>
+<p><strong>Difficulty Heuristic (High-Level)</strong>:</p>
+<ul>
+<li>Extract SERP features (featured snippet, ads presence, local pack,
+etc.).</li>
+<li>Assign weighted sub-scores (featurePresence, authoritySignals,
+volatility, intentClarity).</li>
+<li>Combine into unified <code>score</code> (0–100 scale); categorize
+Easy / Moderate / Hard.</li>
+</ul>
+<hr />
+<h2 id="conversion-to-pdf-optional">Conversion to PDF (Optional)</h2>
+<p>Use <code>pandoc</code> or VSCode export:</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pandoc</span> docs/KEYWORD_PLANNER_DESIGN.md <span class="at">-o</span> keyword_planner_design.pdf</span></code></pre></div>
+<p>For GitHub styling: ensure headings remain semantic; tables render
+properly.</p>
+<hr />
+<h2 id="change-log">Change Log</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2025-10-24</td>
+<td>Initial design doc created</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="approval--sign-off">Approval &amp; Sign-Off</h2>
+<ul>
+<li>Product Lead: <em>pending</em></li>
+<li>Engineering Lead: <em>pending</em></li>
+<li>Security Review: <em>not required (internal only)</em></li>
+</ul>
+<hr />
+<p><em>End of Document</em></p>
