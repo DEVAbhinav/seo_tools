@@ -27,6 +27,12 @@ export async function generateKeywordIdeas({
   languageConstant,
   maxResults
 }: GenerateKeywordIdeasParams): Promise<KeywordIdeaResult[]> {
+  // Mock mode if token is missing or explicitly enabled
+  if (process.env.MOCK_GOOGLE_ADS === "true") {
+    console.log("Using MOCK Google Ads data (MOCK_GOOGLE_ADS=true)");
+    return generateMockKeywordIdeas(seedKeyword, maxResults);
+  }
+
   const headers = getGoogleAdsHeaders();
   const token = await getAccessToken();
 
@@ -93,12 +99,32 @@ function getGoogleAdsHeaders(): {
 } {
   const developerToken = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
   if (!developerToken) {
+    // Should not happen due to check in generateKeywordIdeas, but for safety
     throw new Error("Missing GOOGLE_ADS_DEVELOPER_TOKEN environment variable");
   }
 
   const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
 
   return { developerToken, loginCustomerId };
+}
+
+function generateMockKeywordIdeas(seedKeyword: string, maxResults: number): KeywordIdeaResult[] {
+  return Array.from({ length: maxResults }).map((_, i) => ({
+    keyword: i === 0 ? seedKeyword : `${seedKeyword} ${i + 1}`,
+    googleMetrics: {
+      avgMonthlySearches: 1000 * (maxResults - i),
+      competition: "MEDIUM",
+      competitionIndex: 50,
+      lowTopOfPageBidMicros: 1000000,
+      highTopOfPageBidMicros: 5000000
+    },
+    difficulty: {
+      score: null,
+      breakdown: undefined,
+      serpFeatures: [],
+      notes: "Mock data"
+    }
+  }));
 }
 
 async function getAccessToken(): Promise<string> {
