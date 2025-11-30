@@ -1,0 +1,75 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - navigation [ref=e3]:
+      - generic [ref=e4]:
+        - heading "SEO Tools" [level=1] [ref=e5]
+        - paragraph [ref=e6]: Dashboard
+      - list [ref=e8]:
+        - listitem [ref=e9]:
+          - link "🔍 Keyword Research" [ref=e10] [cursor=pointer]:
+            - /url: /
+            - generic [ref=e11]: 🔍
+            - generic [ref=e12]: Keyword Research
+        - listitem [ref=e13]:
+          - link "🌐 Domains" [ref=e14] [cursor=pointer]:
+            - /url: /domains/
+            - generic [ref=e15]: 🌐
+            - generic [ref=e16]: Domains
+        - listitem [ref=e17]:
+          - link "📊 Rankings" [ref=e18] [cursor=pointer]:
+            - /url: /rankings/
+            - generic [ref=e19]: 📊
+            - generic [ref=e20]: Rankings
+        - listitem [ref=e21]:
+          - link "📝 Content" [ref=e22] [cursor=pointer]:
+            - /url: /content/
+            - generic [ref=e23]: 📝
+            - generic [ref=e24]: Content
+        - listitem [ref=e25]:
+          - link "🚀 Pipelines" [ref=e26] [cursor=pointer]:
+            - /url: /content/pipelines/
+            - generic [ref=e27]: 🚀
+            - generic [ref=e28]: Pipelines
+      - generic [ref=e30]:
+        - generic [ref=e31]: $0/month operational cost
+        - generic [ref=e34]: All systems operational
+    - main [ref=e35]:
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - generic [ref=e39]:
+            - heading "Keyword Research Tool" [level=1] [ref=e40]
+            - paragraph [ref=e41]: Search for new keyword opportunities, pull live volume metrics from Google Keyword Planner, and score the SERP difficulty using a custom heuristic.
+          - link "Content Manager Pipeline →" [ref=e42] [cursor=pointer]:
+            - /url: http://localhost:3001
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - generic [ref=e45]: What are you looking for?
+            - textbox "What are you looking for?" [ref=e46]:
+              - /placeholder: e.g. taxi booking delhi
+          - generic [ref=e48]:
+            - generic [ref=e49]:
+              - generic [ref=e50]: Target market
+              - combobox "Target market" [ref=e51]:
+                - option "India" [selected]
+                - option "United States"
+                - option "United Kingdom"
+                - option "Canada"
+                - option "Australia"
+            - generic [ref=e52]:
+              - generic [ref=e53]: Language
+              - combobox "Language" [ref=e54]:
+                - option "English" [selected]
+                - option "Hindi"
+            - generic [ref=e55]:
+              - generic [ref=e56]: Max ideas
+              - spinbutton "Max ideas" [ref=e57]: "10"
+          - generic [ref=e58]:
+            - generic [ref=e59]:
+              - checkbox "Include SERP difficulty analysis" [checked] [ref=e60]
+              - generic [ref=e61]: Include SERP difficulty analysis
+            - button "Run Research →" [ref=e62]
+  - alert [ref=e63]
+```
